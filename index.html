@@ -1,0 +1,893 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <title>My App</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        import React, { useState, useRef, useEffect } from 'react';
+// At the top of the file (already have example comments):
+import winterImg1 from './images/winter1.jpg';
+import winterImg2 from './images/winter2.jpg';
+
+/**
+ * Valentines Day Landing - Four Seasons Template
+ *
+ * TO ADD YOUR OWN POLAROID IMAGES:
+ * 1. Replace the backgroundImage URLs in the polaroid sections (search for "Image 1" and "Image 2")
+ * 2. You can use:
+ *    - External URLs: url("https://example.com/your-image.jpg")
+ *    - Imported images: url(${yourImageImport})
+ *    - Base64: url("data:image/jpeg;base64,...")
+ * 3. Each season has 2 polaroids - customize all 8 images (4 seasons × 2 polaroids)
+ * 4. Update the caption text for each polaroid as well
+ */
+
+export default function ValentinesDayLanding() {
+  const [arrowActive, setArrowActive] = useState(false);
+  const [arrowPosition, setArrowPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [heartBurst, setHeartBurst] = useState(false);
+  const [particles, setParticles] = useState([]);
+  const [showBackground, setShowBackground] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [currentSeason, setCurrentSeason] = useState(0);
+  const [parallaxOffset, setParallaxOffset] = useState(0);
+  const [windowHeight, setWindowHeight] = useState(0);
+  const [creditsBlur, setCreditsBlur] = useState(0);
+  const containerRef = useRef(null);
+  const arrowIconRef = useRef(null);
+  const sectionsRef = useRef([]);
+
+  const seasons = [
+    {
+          name: 'Winter',
+          image1Path: winterImg1,
+          iamge2Path: winterImg2,
+      colors: {
+        primary: '#e3f2fd',
+        secondary: '#90caf9',
+        accent: '#1976d2'
+      }
+    },
+    {
+      name: 'Spring',
+      colors: {
+        primary: '#f1f8e9',
+        secondary: '#aed581',
+        accent: '#689f38'
+      }
+    },
+    {
+      name: 'Summer',
+      colors: {
+        primary: '#fff9c4',
+        secondary: '#ffeb3b',
+        accent: '#f57f17'
+      }
+    },
+    {
+      name: 'Autumn',
+      colors: {
+        primary: '#fff3e0',
+        secondary: '#ffb74d',
+        accent: '#e65100'
+      }
+    }
+  ];
+
+  useEffect(() => {
+    if (arrowIconRef.current && !arrowActive) {
+      const rect = arrowIconRef.current.getBoundingClientRect();
+      setArrowPosition({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2
+      });
+    }
+  }, [arrowActive]);
+
+  useEffect(() => {
+    // Initialize window height
+    setWindowHeight(window.innerHeight);
+
+    const handleResize = () => {
+      setWindowHeight(window.innerHeight);
+    };
+
+    const handleScroll = () => {
+      const scrollY = window.scrollY;
+      const windowHeight = window.innerHeight;
+
+      // Calculate scroll progress (0 to 1) for fade effect
+      const progress = Math.min(scrollY / windowHeight, 1);
+      setScrollProgress(progress);
+
+      // Determine current season based on scroll position
+      const seasonIndex = Math.floor(scrollY / windowHeight);
+      setCurrentSeason(Math.min(seasonIndex, 3));
+
+      // Track parallax offset for background and icons
+      setParallaxOffset(scrollY);
+
+      // Calculate blur for credits section (after 4 seasons)
+      const creditsStart = windowHeight * 4; // After 4 seasons
+      const creditsProgress = Math.max(0, Math.min(1, (scrollY - creditsStart) / windowHeight));
+      setCreditsBlur(creditsProgress * 12); // Max blur of 12px
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
+
+  const handleArrowClick = () => {
+    setArrowActive(true);
+  };
+
+  const handleMouseDown = (e) => {
+    if (arrowActive && !heartBurst) {
+      setIsDragging(true);
+      setDragStart({ x: e.clientX, y: e.clientY });
+    }
+  };
+
+  const handleMouseMove = (e) => {
+    if (isDragging && arrowActive) {
+      setArrowPosition({ x: e.clientX, y: e.clientY });
+    }
+  };
+
+  const handleMouseUp = (e) => {
+    if (isDragging && arrowActive) {
+      setIsDragging(false);
+
+      const velocity = {
+        x: e.clientX - dragStart.x,
+        y: dragStart.y - e.clientY
+      };
+
+      const heartElement = document.querySelector('.heart-popup');
+      if (heartElement) {
+        const heartRect = heartElement.getBoundingClientRect();
+        const heartCenterX = heartRect.left + heartRect.width / 2;
+        const heartCenterY = heartRect.top + heartRect.height / 2;
+
+        const distance = Math.sqrt(
+          Math.pow(heartCenterX - e.clientX, 2) +
+          Math.pow(heartCenterY - e.clientY, 2)
+        );
+
+        if (distance < 200 && velocity.y > 100) {
+          triggerHeartBurst(heartCenterX, heartCenterY);
+        }
+      }
+
+      setArrowActive(false);
+      setTimeout(() => {
+        setArrowPosition({ x: 0, y: 0 });
+      }, 300);
+    }
+  };
+
+  const triggerHeartBurst = (x, y) => {
+    setHeartBurst(true);
+
+    const newParticles = [];
+    for (let i = 0; i < 50; i++) {
+      const angle = (Math.PI * 2 * i) / 50;
+      const velocity = 3 + Math.random() * 4;
+      newParticles.push({
+        id: i,
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * velocity,
+        vy: Math.sin(angle) * velocity,
+        size: 8 + Math.random() * 16,
+        color: ['#ffb3c1', '#ff9aaa', '#ffccdb', '#ffc1cc', '#ff8fa3'][Math.floor(Math.random() * 5)],
+        rotation: Math.random() * 360
+      });
+    }
+    setParticles(newParticles);
+
+    setTimeout(() => {
+      setShowBackground(true);
+    }, 600);
+  };
+
+  useEffect(() => {
+    if (heartBurst) {
+      const interval = setInterval(() => {
+        setParticles(prev =>
+          prev.map(p => ({
+            ...p,
+            x: p.x + p.vx,
+            y: p.y + p.vy,
+            vy: p.vy + 0.2,
+            rotation: p.rotation + 5
+          })).filter(p => p.y < window.innerHeight + 100)
+        );
+      }, 16);
+
+      return () => clearInterval(interval);
+    }
+  }, [heartBurst]);
+
+  return (
+    <div className="relative w-full">
+      {/* Fixed Valentine's Section */}
+      <div
+        ref={containerRef}
+        className="relative w-full h-screen overflow-hidden sticky top-0"
+        style={{ cursor: arrowActive ? 'none' : 'default' }}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+      >
+      {/* Background */}
+      <div
+        className={`absolute inset-0 transition-all duration-1000 ${showBackground ? 'blur-0 brightness-100' : 'blur-xl brightness-50'}`}
+        style={{
+          background: '#ffffff',
+        }}
+      >
+        <div className="absolute inset-0 opacity-30" style={{
+          backgroundImage: `url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M50,25 C50,25 65,35 65,45 C65,52 60,56 55,56 C52,56 50,54 50,52 C50,54 48,56 45,56 C40,52 35,52 35,45 C35,35 50,25 50,25 Z' fill='%23ffb3c1' opacity='0.1'/%3E%3C/svg%3E")`,
+          backgroundSize: '100px 100px'
+        }}></div>
+      </div>
+
+      {/* Overlay shadow when heart is visible */}
+      {!heartBurst && (
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
+      )}
+
+      {/* Heart Popup */}
+      {!heartBurst && (
+        <div className="heart-popup absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-20 animate-float">
+          <div className="relative" style={{ width: '400px', height: '360px' }}>
+            {/* Heart Shape */}
+            <div className="absolute inset-0 animate-heartbeat">
+              <svg viewBox="0 0 400 360" className="w-full h-full drop-shadow-2xl">
+                <defs>
+                  <linearGradient id="heartGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style={{ stopColor: '#ffb3c1', stopOpacity: 1 }} />
+                    <stop offset="50%" style={{ stopColor: '#ff9aaa', stopOpacity: 1 }} />
+                    <stop offset="100%" style={{ stopColor: '#ff8fa3', stopOpacity: 1 }} />
+                  </linearGradient>
+                  <filter id="glow">
+                    <feGaussianBlur stdDeviation="6" result="coloredBlur"/>
+                    <feMerge>
+                      <feMergeNode in="coloredBlur"/>
+                      <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                  </filter>
+                </defs>
+                <path
+                  d="M200,330 C200,330 380,220 380,130 C380,60 330,30 280,30 C240,30 210,50 200,80 C190,50 160,30 120,30 C70,30 20,60 20,130 C20,220 200,330 200,330 Z"
+                  fill="url(#heartGradient)"
+                  filter="url(#glow)"
+                  stroke="#ffccdb"
+                  strokeWidth="2"
+                />
+              </svg>
+            </div>
+
+            {/* Content inside heart */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center px-12 pt-8 pb-16">
+              <div className="text-center space-y-6 animate-fadeIn">
+                <h1 className="text-gray-800 text-2xl font-bold tracking-wide" style={{
+                  fontFamily: "'Playfair Display', serif",
+                  textShadow: '1px 1px 2px rgba(255,255,255,0.5)'
+                }}>
+                  To My Dearest Kutty
+                </h1>
+                <p className="text-gray-700 text-lg leading-relaxed italic px-4" style={{
+                  fontFamily: "'Crimson Text', serif",
+                  textShadow: '0.5px 0.5px 1px rgba(255,255,255,0.3)'
+                }}>
+                  "I am so happy to have you with me.
+                  In your soul, I found my everything."
+                </p>
+                <div className="text-gray-600 text-sm tracking-widest" style={{
+                  fontFamily: "'Cormorant Garamond', serif"
+                }}>
+                  ✧ Forever Yours ✧
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Arrow Icon at bottom */}
+          <div
+            ref={arrowIconRef}
+            onClick={handleArrowClick}
+            className="absolute -bottom-20 left-1/2 transform -translate-x-1/2 cursor-pointer hover:scale-110 transition-transform group"
+          >
+            <div className="relative">
+              <div className="absolute inset-0 bg-pink-300 rounded-full blur-xl opacity-50 animate-pulse"></div>
+              <svg
+                width="80"
+                height="80"
+                viewBox="0 0 100 100"
+                className="relative z-10 drop-shadow-lg"
+              >
+                <defs>
+                  <linearGradient id="arrowGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style={{ stopColor: '#ffb3c1', stopOpacity: 1 }} />
+                    <stop offset="100%" style={{ stopColor: '#ff8fa3', stopOpacity: 1 }} />
+                  </linearGradient>
+                </defs>
+                {/* Bow */}
+                <path
+                  d="M50,30 Q35,35 30,50 Q30,60 35,65 Q45,70 50,65 Q55,70 65,65 Q70,60 70,50 Q65,35 50,30 Z"
+                  fill="url(#arrowGradient)"
+                  stroke="#ffccdb"
+                  strokeWidth="2"
+                />
+                {/* Arrow shaft */}
+                <line x1="50" y1="50" x2="50" y2="85" stroke="url(#arrowGradient)" strokeWidth="3" strokeLinecap="round"/>
+                {/* Arrow tip */}
+                <path d="M50,85 L45,75 M50,85 L55,75" stroke="url(#arrowGradient)" strokeWidth="3" strokeLinecap="round" fill="none"/>
+              </svg>
+            </div>
+            <div className="text-center text-gray-700 text-sm mt-2 font-medium animate-bounce" style={{
+              fontFamily: "'Montserrat', sans-serif",
+              textShadow: '0 1px 2px rgba(255,255,255,0.8)'
+            }}>
+              Shoot the arrow!
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Arrow Cursor */}
+      {arrowActive && (
+        <div
+          className="fixed pointer-events-none z-50 transition-transform"
+          style={{
+            left: arrowPosition.x,
+            top: arrowPosition.y,
+            transform: 'translate(-50%, -50%) rotate(-45deg)',
+          }}
+        >
+          <svg width="60" height="60" viewBox="0 0 100 100">
+            <defs>
+              <filter id="cursorGlow">
+                <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                <feMerge>
+                  <feMergeNode in="coloredBlur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+            <path
+              d="M50,10 L50,90 M50,90 L40,75 M50,90 L60,75"
+              stroke="#ff8fa3"
+              strokeWidth="4"
+              strokeLinecap="round"
+              fill="none"
+              filter="url(#cursorGlow)"
+            />
+            <circle cx="50" cy="10" r="8" fill="#ffb3c1" filter="url(#cursorGlow)"/>
+          </svg>
+        </div>
+      )}
+
+      {/* Heart Burst Particles */}
+      {particles.map(particle => (
+        <div
+          key={particle.id}
+          className="fixed pointer-events-none z-30"
+          style={{
+            left: particle.x,
+            top: particle.y,
+            width: particle.size,
+            height: particle.size,
+            transform: `translate(-50%, -50%) rotate(${particle.rotation}deg)`,
+          }}
+        >
+          <svg width={particle.size} height={particle.size} viewBox="0 0 20 20">
+            <path
+              d="M10,18 C10,18 18,13 18,8 C18,4 15,2 13,2 C11,2 10,3 10,4 C10,3 9,2 7,2 C5,2 2,4 2,8 C2,13 10,18 10,18 Z"
+              fill={particle.color}
+              opacity="0.9"
+            />
+          </svg>
+        </div>
+      ))}
+
+      {/* Revealed Content */}
+      {showBackground && (
+        <div
+          className="absolute inset-0 flex items-center justify-center z-10 animate-fadeIn transition-opacity duration-500"
+          style={{ opacity: 1 - scrollProgress }}
+        >
+          <div className="text-center space-y-8 px-8">
+            <h1
+              className="text-7xl font-bold text-gray-800 drop-shadow-lg animate-scaleIn"
+              style={{
+                fontFamily: "'Playfair Display', serif",
+                textShadow: '3px 3px 6px rgba(255,179,193,0.3), 0 0 30px rgba(255,179,193,0.2)'
+              }}
+            >
+              Happy Valentine's Day!
+            </h1>
+            <p
+              className="text-3xl text-gray-700 italic drop-shadow-md animate-scaleIn"
+              style={{
+                fontFamily: "'Crimson Text', serif",
+                animationDelay: '0.2s',
+                textShadow: '2px 2px 4px rgba(255,179,193,0.2)'
+              }}
+            >
+              You make every day feel like magic ✨
+            </p>
+            <div
+              className="text-xl text-gray-600 tracking-wider animate-scaleIn"
+              style={{
+                fontFamily: "'Montserrat', sans-serif",
+                animationDelay: '0.4s',
+                textShadow: '1px 1px 2px rgba(255,179,193,0.1)'
+              }}
+            >
+              With all my love,<br/>
+              <span className="text-2xl font-semibold text-pink-400">Your Valentine 💕</span>
+            </div>
+
+            {/* Scroll indicator */}
+            <div className="absolute bottom-12 left-1/2 transform -translate-x-1/2 animate-bounce">
+              <div className="text-gray-500 text-sm mb-2">Scroll to explore our journey</div>
+              <svg width="30" height="30" viewBox="0 0 30 30" className="mx-auto">
+                <path d="M15,10 L15,20 M15,20 L10,15 M15,20 L20,15" stroke="#ff9aaa" strokeWidth="2" strokeLinecap="round" fill="none"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Google Fonts */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Crimson+Text:ital@0;1&family=Cormorant+Garamond:wght@300;400&family=Montserrat:wght@400;500;600&display=swap');
+
+        @keyframes float {
+          0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+          50% { transform: translate(-50%, -50%) translateY(-20px); }
+        }
+
+        @keyframes heartbeat {
+          0%, 100% { transform: scale(1); }
+          10%, 30% { transform: scale(1.05); }
+          20%, 40% { transform: scale(1); }
+        }
+
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+
+        @keyframes scaleIn {
+          from {
+            opacity: 0;
+            transform: scale(0.8) translateY(30px);
+          }
+          to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+          }
+        }
+
+        .animate-float {
+          animation: float 3s ease-in-out infinite;
+        }
+
+        .animate-heartbeat {
+          animation: heartbeat 2s ease-in-out infinite;
+        }
+
+        .animate-fadeIn {
+          animation: fadeIn 1s ease-out forwards;
+        }
+
+        .animate-scaleIn {
+          animation: scaleIn 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+          opacity: 0;
+        }
+      `}</style>
+    </div>
+
+    {/* Seasonal Sections */}
+    <div className="relative z-10">
+      {seasons.map((season, index) => (
+        <div
+          key={season.name}
+          ref={(el) => (sectionsRef.current[index] = el)}
+          className="relative w-full h-screen flex items-center justify-center overflow-hidden"
+          style={{
+            background: season.colors.primary,
+          }}
+        >
+          {/* Parallax Gradient Layer */}
+          <div
+            className="absolute inset-0 opacity-30"
+            style={{
+              background: `linear-gradient(180deg, ${season.colors.secondary}60, ${season.colors.primary}00)`,
+              transform: `translateY(${-(parallaxOffset - index * windowHeight) * 0.1}px)`
+            }}
+          ></div>
+
+          {/* Seasonal Background Pattern with Parallax */}
+          <div
+            className="absolute inset-0 opacity-10"
+            style={{
+              transform: `translateY(${-(parallaxOffset - index * windowHeight) * 0.15}px)`
+            }}
+          >
+            {season.name === 'Winter' && (
+              <div className="absolute inset-0" style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M40,10 L40,70 M10,40 L70,40 M20,20 L60,60 M60,20 L20,60' stroke='%2390caf9' stroke-width='1' fill='none'/%3E%3Ccircle cx='40' cy='40' r='3' fill='%2390caf9'/%3E%3C/svg%3E")`,
+              }}></div>
+            )}
+            {season.name === 'Spring' && (
+              <div className="absolute inset-0" style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='15' r='8' fill='%23aed581' opacity='0.3'/%3E%3Ccircle cx='15' cy='35' r='6' fill='%23aed581' opacity='0.3'/%3E%3Ccircle cx='45' cy='40' r='7' fill='%23aed581' opacity='0.3'/%3E%3C/svg%3E")`,
+              }}></div>
+            )}
+            {season.name === 'Summer' && (
+              <div className="absolute inset-0" style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%23ffeb3b' stroke-width='2'/%3E%3Cpath d='M50,20 L50,0 M50,100 L50,80 M20,50 L0,50 M100,50 L80,50 M30,30 L15,15 M85,85 L70,70 M70,30 L85,15 M15,85 L30,70' stroke='%23ffeb3b' stroke-width='2'/%3E%3C/svg%3E")`,
+              }}></div>
+            )}
+            {season.name === 'Autumn' && (
+              <div className="absolute inset-0" style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M20,10 Q30,5 40,10 T60,10 L55,30 Q50,35 45,35 T35,35 L30,35 Q25,35 20,30 Z' fill='%23ffb74d' opacity='0.3'/%3E%3C/svg%3E")`,
+              }}></div>
+            )}
+          </div>
+
+          {/* Season Content Template */}
+          <div className="relative z-10 px-8 max-w-6xl mx-auto">
+            {/* Parallax Icons - Left Side */}
+            <div className="absolute left-0 top-0 w-64 h-full z-0">
+              {/* Icon 1 - Far Left Top */}
+              <div
+                className="absolute transform transition-transform duration-300 hover:scale-125"
+                style={{
+                  left: '0px',
+                  top: '20%',
+                  transform: `translateY(${-(parallaxOffset - index * windowHeight) * 0.3}px)`
+                }}
+              >
+                <div
+                  className="w-24 h-24 rounded-full flex items-center justify-center shadow-2xl"
+                  style={{
+                    background: `linear-gradient(135deg, ${season.colors.secondary}, ${season.colors.accent})`,
+                    boxShadow: `0 10px 40px ${season.colors.accent}60`
+                  }}
+                >
+                  <span className="text-5xl">
+                    {season.name === 'Winter' && '❄️'}
+                    {season.name === 'Spring' && '🌸'}
+                    {season.name === 'Summer' && '☀️'}
+                    {season.name === 'Autumn' && '🍂'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Icon 2 - Left Inward Bottom */}
+              <div
+                className="absolute transform transition-transform duration-300 hover:scale-125"
+                style={{
+                  left: '120px',
+                  top: '70%',
+                  transform: `translateY(${-(parallaxOffset - index * windowHeight) * 0.5}px)`
+                }}
+              >
+                <div
+                  className="w-24 h-24 rounded-full flex items-center justify-center shadow-2xl"
+                  style={{
+                    background: `linear-gradient(135deg, ${season.colors.primary}, ${season.colors.secondary})`,
+                    boxShadow: `0 10px 40px ${season.colors.secondary}60`
+                  }}
+                >
+                  <span className="text-5xl">
+                    {season.name === 'Winter' && '☕'}
+                    {season.name === 'Spring' && '🦋'}
+                    {season.name === 'Summer' && '🏖️'}
+                    {season.name === 'Autumn' && '🎃'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Parallax Icons - Right Side */}
+            <div className="absolute right-0 top-0 w-64 h-full z-0">
+              {/* Icon 3 - Right Inward Top */}
+              <div
+                className="absolute transform transition-transform duration-300 hover:scale-125"
+                style={{
+                  right: '120px',
+                  top: '25%',
+                  transform: `translateY(${-(parallaxOffset - index * windowHeight) * 0.4}px)`
+                }}
+              >
+                <div
+                  className="w-24 h-24 rounded-full flex items-center justify-center shadow-2xl"
+                  style={{
+                    background: `linear-gradient(135deg, ${season.colors.accent}, ${season.colors.secondary})`,
+                    boxShadow: `0 10px 40px ${season.colors.accent}60`
+                  }}
+                >
+                  <span className="text-5xl">
+                    {season.name === 'Winter' && '⛄'}
+                    {season.name === 'Spring' && '🌷'}
+                    {season.name === 'Summer' && '🍉'}
+                    {season.name === 'Autumn' && '🍁'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Icon 4 - Far Right Bottom */}
+              <div
+                className="absolute transform transition-transform duration-300 hover:scale-125"
+                style={{
+                  right: '0px',
+                  top: '65%',
+                  transform: `translateY(${-(parallaxOffset - index * windowHeight) * 0.6}px)`
+                }}
+              >
+                <div
+                  className="w-24 h-24 rounded-full flex items-center justify-center shadow-2xl"
+                  style={{
+                    background: `linear-gradient(135deg, ${season.colors.secondary}, ${season.colors.primary})`,
+                    boxShadow: `0 10px 40px ${season.colors.secondary}60`
+                  }}
+                >
+                  <span className="text-5xl">
+                    {season.name === 'Winter' && '🎿'}
+                    {season.name === 'Spring' && '🌺'}
+                    {season.name === 'Summer' && '🌊'}
+                    {season.name === 'Autumn' && '🌰'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Center Content */}
+            <div className="text-center relative z-10 max-w-5xl">
+              {/* Season Header */}
+              <div className="mb-8">
+                <h2
+                  className="text-7xl font-bold mb-3 animate-fadeIn"
+                  style={{
+                    fontFamily: "'Playfair Display', serif",
+                    color: season.colors.accent,
+                    textShadow: `2px 2px 4px ${season.colors.secondary}40`
+                  }}
+                >
+                  {season.name}
+                </h2>
+                <p
+                  className="text-xl italic"
+                  style={{
+                    fontFamily: "'Crimson Text', serif",
+                    color: season.colors.accent,
+                  }}
+                >
+                  {season.name === 'Winter' && "Cozy moments wrapped in your warmth"}
+                  {season.name === 'Spring' && "New beginnings blooming with you"}
+                  {season.name === 'Summer' && "Endless sunshine in your smile"}
+                  {season.name === 'Autumn' && "Falling deeper in love with you"}
+                </p>
+              </div>
+
+              {/* Quote Section */}
+              <div
+                className="p-6 rounded-2xl backdrop-blur-sm max-w-2xl mx-auto"
+                style={{
+                  background: `${season.colors.secondary}30`,
+                  border: `2px solid ${season.colors.accent}40`
+                }}
+              >
+                <p
+                  className="text-xl italic mb-3"
+                  style={{
+                    fontFamily: "'Crimson Text', serif",
+                    color: season.colors.accent
+                  }}
+                >
+                  "Placeholder for seasonal quote or message"
+                </p>
+                <div
+                  className="text-sm tracking-wider"
+                  style={{
+                    fontFamily: "'Montserrat', sans-serif",
+                    color: season.colors.accent
+                  }}
+                >
+                  — Template text area for personalization
+                </div>
+              </div>
+
+              {/* Polaroid Frames Section */}
+              <div className="mt-10 flex justify-center items-center gap-12">
+                {/* Left Polaroid - Tilted Left */}
+                <div
+                  className="bg-white p-4 shadow-lg transition-transform duration-300 hover:scale-105"
+                  style={{
+                    transform: 'rotate(-6deg)',
+                    width: '240px',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+                  }}
+                >
+                  {/* Image Area - REPLACE backgroundImage URL for {season.name} Left Photo */}
+                  <div
+                    className="w-full bg-gray-200 mb-3"
+                    style={{
+                      height: '240px',
+                      backgroundImage: `url(${ season.image1Path`url(${season.image1Path})` })`,
+                      //backgroundImage: `url("data:image/svg+xml,%3Csvg width='240' height='240' viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='240' height='240' fill='%23e5e7eb'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial' font-size='16' fill='%239ca3af'%3E${season.name} Photo 1%3C/text%3E%3C/svg%3E")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center'
+                    }}
+                  ></div>
+                  {/* Caption Area - Customize caption text */}
+                  <div
+                    className="text-center text-sm"
+                    style={{
+                      fontFamily: "'Crimson Text', serif",
+                      color: '#667'
+                    }}
+                  >
+                    {season.name} memory
+                  </div>
+                </div>
+
+                {/* Right Polaroid - Tilted Right */}
+                <div
+                  className="bg-white p-4 shadow-lg transition-transform duration-300 hover:scale-105"
+                  style={{
+                    transform: 'rotate(6deg)',
+                    width: '240px',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+                  }}
+                >
+                  {/* Image Area - REPLACE backgroundImage URL for {season.name} Right Photo */}
+                  <div
+                    className="w-full bg-gray-200 mb-3"
+                    style={{
+                      height: '240px',
+                      backgroundImage: `url("data:image/svg+xml,%3Csvg width='240' height='240' viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='240' height='240' fill='%23e5e7eb'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial' font-size='16' fill='%239ca3af'%3E${season.name} Photo 2%3C/text%3E%3C/svg%3E")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center'
+                    }}
+                  ></div>
+                  {/* Caption Area - Customize caption text */}
+                  <div
+                    className="text-center text-sm"
+                    style={{
+                      fontFamily: "'Crimson Text', serif",
+                      color: '#667'
+                    }}
+                  >
+                    {season.name} memory
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Progress Indicator */}
+          <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex gap-3">
+            {seasons.map((_, idx) => (
+              <div
+                key={idx}
+                className="transition-all duration-300"
+                style={{
+                  width: currentSeason === idx ? '40px' : '10px',
+                  height: '10px',
+                  borderRadius: '5px',
+                  background: currentSeason === idx ? season.colors.accent : `${season.colors.accent}40`,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {/* Credits Section - Final page with blurred background effect */}
+      <div className="relative w-full h-screen">
+        {/* Blurred Background Layer */}
+        <div
+          className="absolute inset-0 w-full h-full transition-all duration-500"
+          style={{
+            background: seasons[3].colors.primary,
+            backgroundImage: `url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M20,10 Q30,5 40,10 T60,10 L55,30 Q50,35 45,35 T35,35 L30,35 Q25,35 20,30 Z' fill='%23ffb74d' opacity='0.1'/%3E%3C/svg%3E")`,
+            filter: `blur(${creditsBlur}px)`,
+            zIndex: 0
+          }}
+        ></div>
+
+        {/* Semi-transparent overlay for better text readability */}
+        <div
+          className="absolute inset-0 transition-opacity duration-500"
+          style={{
+            background: 'rgba(255, 255, 255, 0.3)',
+            opacity: Math.min(1, creditsBlur / 8),
+            zIndex: 1
+          }}
+        ></div>
+
+        {/* Credits Content - Sharp/Clear Text */}
+        <div
+          className="absolute inset-0 flex items-center justify-center z-10 transition-opacity duration-500"
+          style={{
+            opacity: Math.min(1, creditsBlur / 6)
+          }}
+        >
+          <div className="text-center px-8">
+            <p
+              className="text-3xl mb-4"
+              style={{
+                fontFamily: "'Playfair Display', serif",
+                color: '#000',
+                fontWeight: 600
+              }}
+            >
+              Made with love by Smith Livingston
+            </p>
+            <p
+              className="text-2xl mb-6"
+              style={{
+                fontFamily: "'Crimson Text', serif",
+                color: '#000',
+                fontStyle: 'italic'
+              }}
+            >
+              For Evelyn
+            </p>
+            <p
+              className="text-lg mb-4"
+              style={{
+                fontFamily: "'Montserrat', sans-serif",
+                color: '#333'
+              }}
+            >
+              © HardySmith 2026
+            </p>
+            <p
+              className="text-base"
+              style={{
+                fontFamily: "'Montserrat', sans-serif",
+                color: '#555'
+              }}
+            >
+              Author: <a
+                href="https://github.com/smithlivingston"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-black transition-colors"
+                style={{ color: '#555' }}
+              >
+                smithlivingston
+              </a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  );
+}
+    </script>
+</body>
+</html>
